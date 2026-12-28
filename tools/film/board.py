@@ -41,8 +41,9 @@ def chapters():
 plan = {}
 if os.path.exists("SHOT-PLAN.md"):
     rows = [l for l in open("SHOT-PLAN.md", encoding="utf-8") if l.startswith("|")]
-    head = [h.strip().lower() for h in rows[0].strip("|\n").split("|")] if rows else []
-    for l in rows[2:]:
+    pick = next((i for i, l in enumerate(rows[:-1]) if {"id", "size"} <= {h.strip().lower() for h in l.strip("|\n").split("|")}), None)
+    head = [h.strip().lower() for h in rows[pick].strip("|\n").split("|")] if pick is not None else []
+    for l in rows[pick + 2:] if pick is not None else []:
         c = [x.strip() for x in l.strip("|\n").split("|")]
         if len(c) != len(head): continue
         d = dict(zip(head, c)); sid = c[0]

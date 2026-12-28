@@ -19,7 +19,7 @@ const buildSet = ST.buildSet;
 const DISSOLVES = ST.DISSOLVES || [];
 window.CAM_TRACK = QS.get('cam') || 'main';
 
-const W = +(QS.get('w') || 1920), H = +(QS.get('h') || 1080);
+const W = +(QS.get('w') || 1080), H = +(QS.get('h') || 1920);
 const canvas = document.getElementById('c'); canvas.width = W; canvas.height = H;
 const outC = document.getElementById('out'); outC.width = W; outC.height = H; const octx = outC.getContext('2d');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });

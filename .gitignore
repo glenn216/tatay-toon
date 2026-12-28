@@ -8,6 +8,7 @@
 *.flac
 *.aac
 node_modules/
+.venv/
 .env
 **/render/
 **/renders/
