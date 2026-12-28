@@ -14,7 +14,7 @@
 # Several chapters may render at once (each has its own log and folders). Frame numbers are CHAPTER-LOCAL (0 = the chapter's first frame).
 # The grade: eq gamma 1.25 + screen glow (blurred highlights, 0.4), as approved on the tax story and Black and white.
 # Live board: the render log prints "frame N/M s/frame" (do not silence it).
-set -u
+set -u -o pipefail
 TOOLS="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$TOOLS/../.." && pwd)"
 FILM="${1:?film folder, e.g. projects/my-film}"; shift
 PREVIEW="${PREVIEW:-}"; ARGS=()
@@ -39,7 +39,10 @@ if [ -n "$RANGE" ]; then FIRST=${RANGE%-*}; LAST=${RANGE#*-}; PART="-part"; else
 echo "chapter $CH: frames $FIRST-$LAST of $TOTAL at ${VW}x${VH}${PREVIEW:+ (preview)}, dissolves: ${DIS:-none}"
 T0=$(date +%s)
 rm -rf "$RD/ch$NN" "$RD/ch${NN}A"
-PAGE="web/index.html?w=$VW&h=$VH&ch=$CH${CHPRE:+&pre=$CHPRE}" node "$ROOT/tools/render_pc.mjs" "$RD/ch$NN" "$FIRST-$LAST" > "$LOG" 2>&1
+if ! PAGE="web/index.html?w=$VW&h=$VH&ch=$CH${CHPRE:+&pre=$CHPRE}" node "$ROOT/tools/render_pc.mjs" "$RD/ch$NN" "$FIRST-$LAST" > "$LOG" 2>&1; then
+  echo "render failed: see $LOG"
+  exit 2
+fi
 tail -1 "$LOG"
 if [ -n "$DIS" ]; then
   # only the dissolve frames that lie inside the rendered range
@@ -53,7 +56,10 @@ print(','.join(out))
 PY
 )
   if [ -n "$SPEC" ]; then
-    PAGE="web/index.html?w=$VW&h=$VH&ch=$CH&cam=A${CHPRE:+&pre=$CHPRE}" node "$ROOT/tools/render_pc.mjs" "$RD/ch${NN}A" "$SPEC" > "$RD/ch${NN}A-render.log" 2>&1
+    if ! PAGE="web/index.html?w=$VW&h=$VH&ch=$CH&cam=A${CHPRE:+&pre=$CHPRE}" node "$ROOT/tools/render_pc.mjs" "$RD/ch${NN}A" "$SPEC" > "$RD/ch${NN}A-render.log" 2>&1; then
+      echo "dissolve render failed: see $RD/ch${NN}A-render.log"
+      exit 2
+    fi
     python - "$NN" "$DIS" "$FIRST" "$LAST" <<'PY'
 import sys, os
 from PIL import Image
@@ -74,7 +80,10 @@ GLOW=$(( 20 * VH / 1920 ))
 # per-film grade (film.json "grade": {"gamma": 1.25, "glow": 0.4}); the default is the approved tax-story / Black and white grade
 GAMMA=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('gamma',1.25) if os.path.exists(p) else 1.25)")
 GLOWOP=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('glow',0.4) if os.path.exists(p) else 0.4)")
-ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=$GAMMA,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=$GLOWOP,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"
+if ! ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=$GAMMA,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=$GLOWOP,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"; then
+  echo "encode failed"
+  exit 2
+fi
 echo "encoded $O ($(( LAST-FIRST+1 )) frames in $(( $(date +%s) - T0 )) s)"
 # QA gate on preview AND full size: spikes, caption safe area, cue ends, brightness. Its status is the script's exit status.
 VOARG=(); [ -n "$VO" ] && [ -f "$VO" ] && VOARG=(--vo "$VO")
@@ -84,8 +93,11 @@ python "$TOOLS/frame_check.py" "$CH" --video "$O" --info "$RD/ch${NN}-info.json"
 python "$ROOT/tools/qa_motion.py" "$FILMDIR/$O" 2>&1 | tee "$RD/ch${NN}-qa.txt"; QA=${PIPESTATUS[0]}
 python "$TOOLS/sheet_frames.py" "$RD/ch$NN" "$RD/ch${NN}-contact.jpg" "$(python -c "
 a,b=$FIRST,$LAST; n=12; print(','.join(str(a+round((b-a)*(i+0.5)/n)) for i in range(n)))")" 6 360
-python "$TOOLS/brightness.py" "$O" | tee "$RD/ch${NN}-bright.txt"
+SHEET=${PIPESTATUS[0]}
+python "$TOOLS/brightness.py" "$O" | tee "$RD/ch${NN}-bright.txt"; BRIGHT=${PIPESTATUS[0]}
 echo "contact sheet: $RD/ch${NN}-contact.jpg"
 if [ "$CHECK" -ne 0 ]; then echo "FRAME CHECK FAILED: see $RD/ch${NN}-check.txt (chapter-local frame numbers)"; fi
 if [ "$QA" -ne 0 ]; then echo "CALM CAMERA GATE FAILED: see $RD/ch${NN}-qa.txt"; [ "$CHECK" -eq 0 ] && CHECK=3; fi
+if [ "$SHEET" -ne 0 ]; then echo "CONTACT SHEET FAILED"; [ "$CHECK" -eq 0 ] && CHECK=4; fi
+if [ "$BRIGHT" -ne 0 ]; then echo "BRIGHTNESS GATE FAILED: see $RD/ch${NN}-bright.txt"; [ "$CHECK" -eq 0 ] && CHECK=5; fi
 exit "$CHECK"

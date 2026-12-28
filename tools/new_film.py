@@ -11,11 +11,13 @@ Then, from the kit folder:
   bash tools/film/render_ch.sh projects/<slug> 1               full size once the preview is right
 Media (renders, voice, sound) never go in git; keep the voice-over outside the repo and point film.json "vo" at it.
 """
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if len(sys.argv) < 2: sys.exit(__doc__)
 slug = sys.argv[1]; title = sys.argv[2] if len(sys.argv) > 2 else slug.replace("-", " ").capitalize()
+if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
+    sys.exit("slug must contain only lowercase letters, numbers, and single hyphens")
 p = os.path.join(root, "projects", slug)
 if os.path.exists(p): sys.exit(f"{p} already exists")
 st = os.path.join(root, "engine", "starter")

@@ -4,17 +4,19 @@
 //   VIEW_W / VIEW_H   viewport (default 1080x1920)           WEBROOT  folder served as / (default ./web)      PAGE  page to open (default index.html)
 //   CANVAS            canvas id to save (default c)          PW       path or file:// URL of the playwright module (default 'playwright')
 //   QUALITY           jpeg quality 0..1 (default 0.95)       RESUME=1 skip frames that exist           NOCAPT=1 render without captions (stills)
-import http from 'http'; import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+import { serveRoot } from './serve_root.mjs';
 const PWMOD = process.env.PW ? (process.env.PW.startsWith('file:') ? process.env.PW : pathToFileURL(path.resolve(process.env.PW)).href) : 'playwright';
 const { chromium } = await import(PWMOD);
 const [,, outdir = 'frames', spec = '0-2994'] = process.argv;
 fs.mkdirSync(outdir, { recursive: true });
 const frames = []; for (const part of spec.split(',')) { if (part.includes('-')) { const [a, b] = part.split('-').map(Number); for (let f = a; f <= b; f++) frames.push(f); } else frames.push(+part); }
 const b = frames[frames.length - 1];
-const root = path.resolve(process.env.WEBROOT || 'web'), PAGE = process.env.PAGE || 'index.html', CANVAS = process.env.CANVAS || 'c', Q = +(process.env.QUALITY || 0.95);
+const root = path.resolve(process.env.WEBROOT || 'web'), CANVAS = process.env.CANVAS || 'c', Q = +(process.env.QUALITY || 0.95);
 const VW = +(process.env.VIEW_W || 1080), VH = +(process.env.VIEW_H || 1920);
+const PAGE = process.env.PAGE || `index.html?w=${VW}&h=${VH}`;
 const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json' };
-const srv = http.createServer((q, s) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(s); }).listen(0);
+const srv = serveRoot(root, MIME).listen(0);
 await new Promise(r => srv.on('listening', r));
 const ARGS = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
 const BRAVE = [process.env['ProgramFiles'] + '\BraveSoftware\Brave-Browser\Application\brave.exe', process.env['LOCALAPPDATA'] + '\BraveSoftware\Brave-Browser\Application\brave.exe'];

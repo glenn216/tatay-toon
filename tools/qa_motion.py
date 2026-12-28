@@ -28,10 +28,11 @@ FPS = 30
 
 def measure(video):
     here = os.path.dirname(os.path.abspath(__file__))
-    npz = os.path.join(tempfile.mkdtemp(), "m.npz")
-    subprocess.run([sys.executable, os.path.join(here, "motion.py"), video, npz], check=True)
-    z = np.load(npz)
-    return {k: z["data"][:, i] for i, k in enumerate(z["cols"])}
+    with tempfile.TemporaryDirectory() as td:
+        npz = os.path.join(td, "m.npz")
+        subprocess.run([sys.executable, os.path.join(here, "motion.py"), video, npz], check=True)
+        z = np.load(npz)
+        return {k: z["data"][:, i] for i, k in enumerate(z["cols"])}
 
 
 def longest(mask):
