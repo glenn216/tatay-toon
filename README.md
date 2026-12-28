@@ -1,20 +1,152 @@
 # tatay-toon
 
-Tatay of 5's own toon film engine: 2D drawn character cards in an inked 3D world (three.js), rendered on the PC's GPU,
-9:16 at 1080x1920 with a fast 540x960 preview. By Elron Mathew Naranja / TheOrange.Design.
+Local film-making toolkit for 2D drawn character cards in an inked 3D Three.js world. It renders vertical 9:16 films on the
+GPU at 1080x1920, with a fast 540x960 preview before the full render.
 
-Films made with it: *The story of tax* (2026-12-03) and *Black and white* (2026-12-04). Films live in `projects/`, which is not part of this repo.
+Films made with it include *The story of tax* and *Black and white*. Film projects live in `projects/`, which is not part of this repository.
 
-## Use
+## Quick start
+
+Commands below are grouped by shell:
+
+- **macOS/Linux:** use Bash and `python3`.
+- **Windows PowerShell or CMD:** use `py` for Python commands.
+- **Windows rendering:** use Git Bash or WSL because `render_ch.sh` is a Bash script.
+
+### 1. Clone the project
+
+**macOS/Linux, PowerShell, or CMD**
+
 ```bash
-python tools/new_film.py my-film "My film"                     # scaffold a film from engine/ + the starter chapter
-bash tools/film/render_ch.sh projects/my-film 1 --preview      # fast small version first (540x960)
-bash tools/film/render_ch.sh projects/my-film 1                # full size once the preview is right
-python ../../tools/film/join_film.py                           # (from the film folder) join chapters, then dissolve_joins.py
+git clone https://github.com/glenn216/tatay-toon.git
+cd tatay-toon
 ```
-Rules: **RULEBOOK.md**. Instructions for Claude: **CLAUDE.md**.
 
-## Layout
+### 2. Install dependencies
+
+Run this from the project directory.
+
+**macOS/Linux**
+
+```bash
+python3 tools/setup.py
+```
+
+**Windows PowerShell or CMD**
+
+```powershell
+py tools/setup.py
+```
+
+The script detects openSUSE, Fedora/RHEL, Debian/Ubuntu, and macOS, then installs the required system tools, Python packages, npm packages, and Playwright's bundled Chromium. On Windows it prints official download links for anything that must be installed manually.
+
+The Python packages are installed in `.venv`. Activate it before running Python tools:
+
+**macOS/Linux**
+
+```bash
+source .venv/bin/activate
+```
+
+**Windows PowerShell**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+**Windows CMD**
+
+```cmd
+.venv\Scripts\activate.bat
+```
+
+### 3. Create a film
+
+**macOS/Linux**
+
+```bash
+python3 tools/new_film.py my-film "My film"
+```
+
+**Windows PowerShell or CMD**
+
+```powershell
+py tools/new_film.py my-film "My film"
+```
+
+### 4. Plan and render a chapter
+
+**macOS/Linux**
+
+```bash
+python3 tools/film/plan_check.py projects/my-film/SHOT-PLAN.md
+python3 tools/film/board.py projects/my-film
+bash tools/film/render_ch.sh projects/my-film 1 --preview
+```
+
+**Windows PowerShell or CMD for planning**
+
+```powershell
+py tools/film/plan_check.py projects/my-film/SHOT-PLAN.md
+py tools/film/board.py projects/my-film
+```
+
+**Windows Git Bash or WSL for rendering**
+
+```bash
+bash tools/film/render_ch.sh projects/my-film 1 --preview
+```
+
+Render the full-size chapter only after the preview passes:
+
+**macOS/Linux, Git Bash, or WSL**
+
+```bash
+bash tools/film/render_ch.sh projects/my-film 1
+```
+
+Join chapters from inside the film folder. The `../../` goes from
+`projects/my-film/` back to the repository root, then into `tools/film/`.
+
+**macOS/Linux**
+
+```bash
+cd projects/my-film
+python3 ../../tools/film/join_film.py
+python3 ../../tools/film/dissolve_joins.py
+```
+
+**Windows PowerShell or CMD**
+
+```powershell
+cd projects\my-film
+py ..\..\tools\film\join_film.py
+py ..\..\tools\film\dissolve_joins.py
+```
+
+## How it works
+
+1. Create a film from the starter chapter.
+2. Write and validate the shot plan.
+3. Build the board and approve one still per shot.
+4. Render a preview first.
+5. Fix framing, motion, brightness, and other QA failures.
+6. Render full size, join chapters, and apply dissolves.
+
+Preview and full-size renders use the same quality gates. See **[RULEBOOK.md](RULEBOOK.md)** for the film and delivery rules.
+
+## Requirements
+
+The setup script installs or checks:
+
+- Python 3 with NumPy, Pillow, OpenCV, and SoundFile
+- Node.js and npm
+- FFmpeg
+- Playwright with its bundled Chromium browser
+
+System browsers such as Chrome, Edge, and Brave are not used. Voice tools additionally need an ElevenLabs key in `.env`.
+
+## Project layout
 ```
 characters/    tatay.js (the Tatay toon look), animals.js
 engine/web/    the engine page: ink, grade and depth-of-field passes, key/fill/rim light, overlays, captions (copied into each film)
@@ -23,7 +155,31 @@ tools/         render_pc.mjs (GPU frames), build_toon.py, qa_motion.py (calm-cam
 tools/film/    render_ch.sh (--preview), frame_check.py (QA gate), chinfo.mjs, make_cues.py, join_film.py, dissolve_joins.py, sheet_frames.py, brightness.py
 projects/      one folder per film (media stay out of git)
 ```
-Needs: node, ffmpeg, python with numpy, Pillow and opencv-python, and Microsoft Edge or Chrome. Run `npm install` in `tools/` once (Playwright),
-or point `PW` at an existing Playwright `index.mjs`. Voice tools need your own ElevenLabs key in `.env`.
 
-Licence: MIT (LICENSE). Free to use for your own videos; keep the notices. THIRD_PARTY_NOTICES.md lists the MIT code this started from.
+## Troubleshooting
+
+**Playwright cannot launch Chromium**
+
+Run the browser install directly:
+
+```bash
+cd tools
+npx playwright install chromium
+cd ..
+```
+
+**The render stops at a quality gate**
+
+Read the chapter files under `projects/my-film/render/` and fix the reported framing, motion, brightness, or caption issue before rendering full size.
+
+**Python or system packages are missing**
+
+Run `python3 tools/setup.py` again. On Windows, rerun `py tools/setup.py` after installing the links it prints.
+
+## Help and contributing
+
+Start with **[RULEBOOK.md](RULEBOOK.md)** for the production contract and **[CLAUDE.md](CLAUDE.md)** for repository workflow instructions. Keep generated renders, voice files, sound, `.env`, and keys out of Git.
+
+## License
+
+MIT. See **[LICENSE](LICENSE)**. `THIRD_PARTY_NOTICES.md` lists the MIT code this project started from.

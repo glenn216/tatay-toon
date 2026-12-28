@@ -1,3 +1,5 @@
+import ast
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -6,6 +8,11 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ast.parse((ROOT / "tools/setup.py").read_text())
+setup = runpy.run_path(ROOT / "tools/setup.py", run_name="setup_module")
+assert setup["linux_packages"](["ID=opensuse-leap"])[0] == "zypper"
+assert setup["linux_packages"](["ID=ubuntu"])[0] == "apt-get"
+assert setup["linux_packages"](["ID=fedora"])[0] == "dnf"
 
 with tempfile.TemporaryDirectory() as td:
     root = Path(td) / "web"

@@ -10,7 +10,7 @@
 #   The preview runs the SAME gates as full size (2026-12-11, Elron approved "same gates at preview and full size"): frame_check, qa_motion, brightness.
 #   Its dark floor is stricter (PREVIEW_DARK, default 0.465): a 2026-12-11 film measured 0.457 at preview and 0.448 at full size on the same chapter.
 # Exit status is frame_check's (non-zero = the chapter is NOT done; RD/chNN-check.txt lists the frames). qa_motion must PASS too.
-# Needs: node, python+PIL+numpy+opencv, ffmpeg, playwright (`npm install` in tools/, or PW=<playwright index.mjs>).
+# Needs: node, python+PIL+numpy+opencv, ffmpeg, Playwright's bundled Chromium (`python3 tools/setup.py`).
 # Several chapters may render at once (each has its own log and folders). Frame numbers are CHAPTER-LOCAL (0 = the chapter's first frame).
 # The grade: eq gamma 1.25 + screen glow (blurred highlights, 0.4), as approved on the tax story and Black and white.
 # Live board: the render log prints "frame N/M s/frame" (do not silence it).
@@ -21,6 +21,13 @@ PREVIEW="${PREVIEW:-}"; ARGS=()
 for a in "$@"; do if [ "$a" = "--preview" ]; then PREVIEW=1; else ARGS+=("$a"); fi; done
 CH="${ARGS[0]:?chapter number}"; RANGE="${ARGS[1]:-}"; NN=$(printf '%02d' "$CH")
 cd "$FILM" || exit 1; FILMDIR="$(pwd)"
+if [ -z "${PYTHON:-}" ]; then
+  if [ -x "$ROOT/.venv/bin/python" ]; then PYTHON="$ROOT/.venv/bin/python"
+  elif [ -x "$ROOT/.venv/Scripts/python.exe" ]; then PYTHON="$ROOT/.venv/Scripts/python.exe"
+  else PYTHON="$(command -v python3 || command -v python || true)"
+  fi
+fi
+[ -n "$PYTHON" ] || { echo "python is required"; exit 2; }
 PW="${PW:-$ROOT/tools/node_modules/playwright/index.mjs}"
 if [ -n "$PREVIEW" ]; then VW=540; VH=960; Q=0.85; CRF=23; PRESET=veryfast; RD="${RENDER_DIR:-render/preview}"; else VW=1080; VH=1920; Q=0.92; CRF=16; PRESET=medium; RD="${RENDER_DIR:-render}"; fi
 export PW WEBROOT=. VIEW_W=$VW VIEW_H=$VH CANVAS=out QUALITY=$Q RD
@@ -28,10 +35,10 @@ export CHPRE="${CHPRE:-}"   # CHPRE=ph renders placeholder chapters phNN.js (pip
 mkdir -p "$RD"; LOG="$RD/ch${NN}-render.log"; : > "$LOG"
 INFO=$(node "$TOOLS/chinfo.mjs" "$CH" --lint --captions) || { echo "chapter $CH did not load (see above)"; exit 1; }
 echo "$INFO" > "$RD/ch${NN}-info.json"   # frame_check.py reads the cuts, dissolves and caption boxes from it
-VO="${VO:-$(python -c "import json,os; p='film.json'; print(json.load(open(p,encoding='utf-8-sig')).get('vo','') if os.path.exists(p) else '')")}"   # full-film voice-over, for the cue-end check
-TOTAL=$(echo "$INFO" | python -c "import json,sys; print(json.load(sys.stdin)['total'])")
-DIS=$(echo "$INFO" | python -c "import json,sys; d=json.load(sys.stdin); print(','.join(f'{a}-{b}' for a,b in d['dissolves']))")
-echo "$INFO" | python -c "
+VO="${VO:-$("$PYTHON" -c "import json,os; p='film.json'; print(json.load(open(p,encoding='utf-8-sig')).get('vo','') if os.path.exists(p) else '')")}"   # full-film voice-over, for the cue-end check
+TOTAL=$(echo "$INFO" | "$PYTHON" -c "import json,sys; print(json.load(sys.stdin)['total'])")
+DIS=$(echo "$INFO" | "$PYTHON" -c "import json,sys; d=json.load(sys.stdin); print(','.join(f'{a}-{b}' for a,b in d['dissolves']))")
+echo "$INFO" | "$PYTHON" -c "
 import json,sys; d=json.load(sys.stdin); l=d.get('lint') or {}
 print('LINT errors:', l.get('errors')); print('LINT warnings:', l.get('warnings'))
 sys.exit(1 if l.get('errors') else 0)" || { echo "lint errors: fix them first"; exit 1; }
@@ -46,7 +53,7 @@ fi
 tail -1 "$LOG"
 if [ -n "$DIS" ]; then
   # only the dissolve frames that lie inside the rendered range
-  SPEC=$(python - "$DIS" "$FIRST" "$LAST" <<'PY'
+  SPEC=$("$PYTHON" - "$DIS" "$FIRST" "$LAST" <<'PY'
 import sys
 out=[]
 for part in sys.argv[1].split(','):
@@ -60,7 +67,7 @@ PY
       echo "dissolve render failed: see $RD/ch${NN}A-render.log"
       exit 2
     fi
-    python - "$NN" "$DIS" "$FIRST" "$LAST" <<'PY'
+    "$PYTHON" - "$NN" "$DIS" "$FIRST" "$LAST" <<'PY'
 import sys, os
 from PIL import Image
 RD=os.environ['RD']
@@ -78,8 +85,8 @@ fi
 O="$RD/ch${NN}-picture${PART}.mp4"; rm -f "$O"
 GLOW=$(( 20 * VH / 1920 ))
 # per-film grade (film.json "grade": {"gamma": 1.25, "glow": 0.4}); the default is the approved tax-story / Black and white grade
-GAMMA=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('gamma',1.25) if os.path.exists(p) else 1.25)")
-GLOWOP=$(python -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('glow',0.4) if os.path.exists(p) else 0.4)")
+GAMMA=$("$PYTHON" -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('gamma',1.25) if os.path.exists(p) else 1.25)")
+GLOWOP=$("$PYTHON" -c "import json,os; p='film.json'; print((json.load(open(p,encoding='utf-8-sig')).get('grade') or {}).get('glow',0.4) if os.path.exists(p) else 0.4)")
 if ! ffmpeg -y -loglevel error -framerate 30 -start_number "$FIRST" -i "$RD/ch$NN/f%04d.jpg" -vf "eq=gamma=$GAMMA,format=gbrp,split[a][b];[b]curves=all='0/0 0.5/0 1/1',gblur=sigma=$GLOW[g];[a][g]blend=all_mode=screen:all_opacity=$GLOWOP,format=yuv420p" -c:v libx264 -preset $PRESET -crf $CRF -r 30 -an "$O"; then
   echo "encode failed"
   exit 2
@@ -88,13 +95,13 @@ echo "encoded $O ($(( LAST-FIRST+1 )) frames in $(( $(date +%s) - T0 )) s)"
 # QA gate on preview AND full size: spikes, caption safe area, cue ends, brightness. Its status is the script's exit status.
 VOARG=(); [ -n "$VO" ] && [ -f "$VO" ] && VOARG=(--vo "$VO")
 DARKARG=(); [ -n "$PREVIEW" ] && DARKARG=(--dark "${PREVIEW_DARK:-0.465}")
-python "$TOOLS/frame_check.py" "$CH" --video "$O" --info "$RD/ch${NN}-info.json" --first "$FIRST" "${VOARG[@]}" "${DARKARG[@]}" | tee "$RD/ch${NN}-check.txt"; CHECK=${PIPESTATUS[0]}
+"$PYTHON" "$TOOLS/frame_check.py" "$CH" --video "$O" --info "$RD/ch${NN}-info.json" --first "$FIRST" "${VOARG[@]}" "${DARKARG[@]}" | tee "$RD/ch${NN}-check.txt"; CHECK=${PIPESTATUS[0]}
 # Calm camera gate (Elron 2026-12-04 "Avoid too much camera movements"): must PASS on the preview and the full render.
-python "$ROOT/tools/qa_motion.py" "$FILMDIR/$O" 2>&1 | tee "$RD/ch${NN}-qa.txt"; QA=${PIPESTATUS[0]}
-python "$TOOLS/sheet_frames.py" "$RD/ch$NN" "$RD/ch${NN}-contact.jpg" "$(python -c "
+"$PYTHON" "$ROOT/tools/qa_motion.py" "$FILMDIR/$O" 2>&1 | tee "$RD/ch${NN}-qa.txt"; QA=${PIPESTATUS[0]}
+"$PYTHON" "$TOOLS/sheet_frames.py" "$RD/ch$NN" "$RD/ch${NN}-contact.jpg" "$("$PYTHON" -c "
 a,b=$FIRST,$LAST; n=12; print(','.join(str(a+round((b-a)*(i+0.5)/n)) for i in range(n)))")" 6 360
 SHEET=${PIPESTATUS[0]}
-python "$TOOLS/brightness.py" "$O" | tee "$RD/ch${NN}-bright.txt"; BRIGHT=${PIPESTATUS[0]}
+"$PYTHON" "$TOOLS/brightness.py" "$O" | tee "$RD/ch${NN}-bright.txt"; BRIGHT=${PIPESTATUS[0]}
 echo "contact sheet: $RD/ch${NN}-contact.jpg"
 if [ "$CHECK" -ne 0 ]; then echo "FRAME CHECK FAILED: see $RD/ch${NN}-check.txt (chapter-local frame numbers)"; fi
 if [ "$QA" -ne 0 ]; then echo "CALM CAMERA GATE FAILED: see $RD/ch${NN}-qa.txt"; [ "$CHECK" -eq 0 ] && CHECK=3; fi

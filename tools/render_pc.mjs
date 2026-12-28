@@ -18,12 +18,9 @@ const PAGE = process.env.PAGE || `index.html?w=${VW}&h=${VH}`;
 const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json' };
 const srv = serveRoot(root, MIME).listen(0);
 await new Promise(r => srv.on('listening', r));
-const ARGS = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
-const BRAVE = [process.env['ProgramFiles'] + '\BraveSoftware\Brave-Browser\Application\brave.exe', process.env['LOCALAPPDATA'] + '\BraveSoftware\Brave-Browser\Application\brave.exe'];
-let br = null;
-try { br = await chromium.launch({ channel: 'msedge', args: ARGS }); console.log('Using Microsoft Edge'); } catch (e) { console.log('Edge not available, trying Brave...'); }
-for (const p of BRAVE) { if (br) break; if (fs.existsSync(p)) { try { br = await chromium.launch({ executablePath: p, args: ARGS }); console.log('Using Brave'); } catch (e) {} } }
-if (!br) br = await chromium.launch({ args: ARGS });
+const ARGS = [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'];
+const br = await chromium.launch({ args: ARGS });
+console.log('Using Playwright bundled Chromium');
 const pg = await br.newPage({ viewport: { width: VW, height: VH } });
 pg.on('pageerror', e => console.log('ERR', e.message)); pg.on('console', m => { const t = m.text(); if (/^(ERR|REJ|WARN|PAGE)/.test(t) || process.env.VERBOSE) console.log('PAGE', t); });
 await pg.goto(`http://localhost:${srv.address().port}/${PAGE}`);

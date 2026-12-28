@@ -8,7 +8,8 @@ const ch = +process.argv[2], lint = process.argv.includes('--lint'), caps = proc
 const root = path.resolve('.'), MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json' };
 const srv = serveRoot(root, MIME).listen(0);
 await new Promise((r) => srv.on('listening', r));
-let br; try { br = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); } catch (e) { br = await chromium.launch(); }
+const args = [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'];
+const br = await chromium.launch({ args });
 const pg = await br.newPage({ viewport: { width: 1080, height: 1920 } });
 pg.on('pageerror', (e) => console.error('PAGE ERROR', e.message));
 await pg.goto(`http://localhost:${srv.address().port}/web/index.html?w=1080&h=1920&ch=${ch}${process.env.CHPRE ? '&pre=' + process.env.CHPRE : ''}`);
