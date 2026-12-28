@@ -146,6 +146,45 @@ The setup script installs or checks:
 
 System browsers such as Chrome, Edge, and Brave are not used. Voice tools additionally need an ElevenLabs key in `.env`.
 
+## Text-to-speech
+
+The voice tool calls ElevenLabs directly and works on Linux, macOS, and Windows. Run it from the repository root so it can find `.env`:
+
+```env
+ELEVEN_API_KEY=your-elevenlabs-key
+ELEVEN_VOICE_ID=your-voice-id
+```
+
+First run without `--yes` to see the estimated credit cost:
+
+**macOS/Linux**
+
+```bash
+python3 tools/tts.py script.txt voice.mp3
+```
+
+**Windows PowerShell or CMD**
+
+```powershell
+py tools/tts.py script.txt voice.mp3
+```
+
+Generate the MP3 after approving the cost.
+
+**macOS/Linux**
+
+```bash
+python3 tools/tts.py script.txt voice.mp3 --yes
+```
+
+**Windows PowerShell or CMD**
+
+```powershell
+py tools/tts.py script.txt voice.mp3 --yes
+```
+
+You can also pass a voice explicitly with `--voice VOICE_ID`. The generated MP3 can be used by the FFmpeg-based timing and render tools.
+
 ## Project layout
 ```
 characters/    tatay.js (the Tatay toon look), animals.js
