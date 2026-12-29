@@ -196,6 +196,24 @@ npm run mcp
 
 Configure the MCP client to launch `node` with the absolute path to `tools/mcp/server.mjs`. It exposes shot-plan validation, chapter inspection, board building, board approval, preview/full rendering, quality gates, and allowlisted reports. `preflight` is enforced before rendering and can also rerun all gates on a render. Long renders can use `start_render`, `get_render_status`, and `cancel_render`; full rendering requires `approve_preview` after a passing preview. The required order remains plan, board, board approval, preview, gates, then full-render confirmation.
 
+### Rust control plane (experimental)
+
+The `rust-port` directory contains a Rust MCP control plane that keeps the existing browser renderer, Python QA tools, Bash orchestration, and FFmpeg. It currently enforces the same board, preview, and full-render approval order, with asynchronous `start_render`, `get_render_status`, and `cancel_render` tools:
+
+```powershell
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path rust-port\Cargo.toml -- mcp
+```
+
+Set `TATAY_ROOT` when launching it outside the repository root. This is an incremental port, not a replacement for the Three.js renderer.
+
+The first pure-Rust replacement is the shot-plan gate:
+
+```powershell
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path rust-port\Cargo.toml -- plan-check projects\my-film\SHOT-PLAN.md
+```
+
+OpenCV and Whisper bindings will be added when the first native motion and timing ports are implemented; they are intentionally not dependencies of the current control-plane build.
+
 ## Project layout
 ```
 characters/    tatay.js (the Tatay toon look), animals.js

@@ -28,3 +28,4 @@ node_modules/
 # study material from other creators' videos: never committed or published
 reference/
 projects/
+rust-port/target/
