@@ -218,6 +218,14 @@ The brightness gate is also ported and calls FFmpeg as an external program:
 & "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path rust-port\Cargo.toml -- brightness projects\my-film\render\preview\ch01-picture.mp4
 ```
 
+The frame QA gate is also available as a Rust command. Run it from a film directory:
+
+```powershell
+Push-Location projects\my-film
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path ..\..\rust-port\Cargo.toml -- frame-check 1 --info render\preview\ch01-info.json --video render\preview\ch01-picture.mp4
+Pop-Location
+```
+
 OpenCV and Whisper bindings will be added when the first native motion and timing ports are implemented; they are intentionally not dependencies of the current control-plane build.
 
 ## Project layout

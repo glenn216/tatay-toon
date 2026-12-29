@@ -12,6 +12,7 @@ use std::{
 };
 
 mod brightness;
+mod frame_check;
 mod plan_check;
 
 #[cfg(unix)]
@@ -66,6 +67,9 @@ fn main() {
             .unwrap_or_else(|| "render/ch01-picture.mp4".into());
         std::process::exit(brightness::run(&path));
     }
+    if command.as_deref() == Some("frame-check") {
+        std::process::exit(frame_check::run(&env::args().skip(2).collect::<Vec<_>>()));
+    }
 
     let root = match repository_root() {
         Ok(root) => root,
@@ -91,7 +95,9 @@ fn main() {
             std::process::exit(1);
         }
     } else {
-        eprintln!("usage: tatay-control mcp | plan-check <path> | brightness <video>");
+        eprintln!(
+            "usage: tatay-control mcp | plan-check <path> | brightness <video> | frame-check <chapter>"
+        );
         std::process::exit(2);
     }
 }
