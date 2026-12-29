@@ -212,6 +212,12 @@ The first pure-Rust replacement is the shot-plan gate:
 & "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path rust-port\Cargo.toml -- plan-check projects\my-film\SHOT-PLAN.md
 ```
 
+The brightness gate is also ported and calls FFmpeg as an external program:
+
+```powershell
+& "$env:USERPROFILE\.cargo\bin\cargo.exe" run --manifest-path rust-port\Cargo.toml -- brightness projects\my-film\render\preview\ch01-picture.mp4
+```
+
 OpenCV and Whisper bindings will be added when the first native motion and timing ports are implemented; they are intentionally not dependencies of the current control-plane build.
 
 ## Project layout

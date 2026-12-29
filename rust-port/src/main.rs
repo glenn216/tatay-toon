@@ -11,6 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod brightness;
 mod plan_check;
 
 #[cfg(unix)]
@@ -59,6 +60,12 @@ fn main() {
         let path = env::args().nth(2).unwrap_or_else(|| "SHOT-PLAN.md".into());
         std::process::exit(plan_check::run(&path));
     }
+    if command.as_deref() == Some("brightness") {
+        let path = env::args()
+            .nth(2)
+            .unwrap_or_else(|| "render/ch01-picture.mp4".into());
+        std::process::exit(brightness::run(&path));
+    }
 
     let root = match repository_root() {
         Ok(root) => root,
@@ -84,7 +91,7 @@ fn main() {
             std::process::exit(1);
         }
     } else {
-        eprintln!("usage: tatay-control mcp");
+        eprintln!("usage: tatay-control mcp | plan-check <path> | brightness <video>");
         std::process::exit(2);
     }
 }
