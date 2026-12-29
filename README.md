@@ -185,6 +185,17 @@ py tools/tts.py script.txt voice.mp3 --yes
 
 You can also pass a voice explicitly with `--voice VOICE_ID`. The generated MP3 can be used by the FFmpeg-based timing and render tools.
 
+## MCP server
+
+The optional MCP server lets an AI client use the existing film pipeline without exposing arbitrary shell commands:
+
+```powershell
+cd tools
+npm run mcp
+```
+
+Configure the MCP client to launch `node` with the absolute path to `tools/mcp/server.mjs`. It exposes shot-plan validation, chapter inspection, board building, board approval, preview/full rendering, quality gates, and allowlisted reports. `preflight` is enforced before rendering and can also rerun all gates on a render. Long renders can use `start_render`, `get_render_status`, and `cancel_render`; full rendering requires `approve_preview` after a passing preview. The required order remains plan, board, board approval, preview, gates, then full-render confirmation.
+
 ## Project layout
 ```
 characters/    tatay.js (the Tatay toon look), animals.js

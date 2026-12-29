@@ -1,1 +1,1 @@
-{ "name": "tatay-toon-tools", "private": true, "type": "module", "dependencies": { "playwright": "1.49.1" } }
+{"name":"tatay-toon-tools","private":true,"type":"module","scripts":{"mcp":"node mcp/server.mjs","test:mcp":"node mcp/test_server.mjs"},"dependencies":{"@modelcontextprotocol/sdk":"^1.32.3","playwright":"1.55.1"}}
